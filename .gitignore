@@ -1,0 +1,44 @@
+﻿# Python environments and generated files
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Node dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Databases, sidecars, and local runtime data
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+/data/backups/*
+/data/imports/*
+/data/logs/*
+/data/thumbnails/*
+
+# Local project backup copy
+/_BACKUP/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
