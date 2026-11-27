@@ -20,7 +20,6 @@ class Settings(BaseSettings):
     fortnite_request_timeout: int = 20
     roblox_user_agent: str = "TrendScope/0.1 (local analytics project)"
     roblox_discovery_queries: str = "simulator,tycoon,obby,anime,battlegrounds,horror,survival,incremental,tower defense,roleplay"
-    fortnite_api_key: str = ""
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

@@ -1,91 +1,25 @@
-# TrendScope Roadmap
+# Roadmap
 
-All phases below are **planned**. No phase is marked complete by this proposal. Complete work in small slices with tests, migrations, and documentation.
+**Status:** proposal and planning reference. Only work verified in source and the dated handoff should be called implemented. No detailed M2 schema or migration design is approved by this file.
 
-## 1. Foundation and reliability
+## Current milestone
 
-**Objectives:** Make local startup, configuration, health, UI states, and test execution reliable; separate app creation from scheduler side effects; document supported setup.
+The 2026-11-26 handoff reports an M1.5 reliability baseline: app-factory isolation, temporary-SQLite API tests, more accurate health/configuration reporting, and removal of synthetic dashboard trend values. This is a dated checkpoint, not a fresh verification. See [CURRENT_STATUS.md](CURRENT_STATUS.md) and [the historical checkpoint](knowledge/sessions/2026-11-26-m15-checkpoint.md).
 
-**Dependencies:** Existing M1 prototype.
+## Proposed sequence
 
-**Completion criteria:** Python 3.13 backend tests run in the project environment; API tests use temporary storage; scheduler can be disabled in tests; health reflects actual configuration; frontend renders real empty/loading/error states; setup and shutdown are repeatable; automated smoke coverage is green.
+1. **M2 — Data infrastructure:** define identity, metric, provenance, quality, freshness, and immutable-history contracts; add migration safety; formalize collectors; move primary records to PostgreSQL only after validation; use DuckDB/Parquet as rebuildable derived data.
+2. **M3 — Market intelligence:** rankings, timelines, growth, comparisons, and explainable breakout signals from sufficient stored observations.
+3. **M4 — Topics and cross-platform intelligence:** versioned taxonomy and traceable mappings.
+4. **M5 — Reports and alerts:** reproducible reports and persistent local alert rules.
+5. **M6 — Discovery and SEO:** evidence-linked discovery signals and suggestions.
+6. **M7 — Social intelligence:** compliant, independently gated provider integrations.
+7. **M8 — Development Lab:** evidence-linked planning and iteration support with optional AI.
+8. **M9 — Private creator analytics:** authorized access/import with minimum scopes and revocation.
+9. **M10 — Studio collaboration:** workspaces, roles, and shared workflows after identity/security design.
 
-## 2. Data collection and historical storage
+The detailed objectives, dependencies, acceptance criteria, and original sequencing are preserved as a **proposed plan** in [the roadmap proposal record](knowledge/research/product-roadmap-proposal.md). M2 task details are also linked from [target architecture](knowledge/architecture/target-architecture.md) and [data contract](knowledge/architecture/data-contract.md).
 
-**Objectives:** Define normalized entities/metrics and provenance; add PostgreSQL, SQLAlchemy models, Alembic migrations, safe SQLite import path, collector reliability, and DuckDB/Parquet derived history.
+## Immediate planning boundary
 
-**Dependencies:** Phase 1; official provider policy review; verified backup and restore procedure before migration.
-
-**Completion criteria:** Migrations tested against a copied database; source SQLite remains recoverable; normalized records include UTC observation time, units, quality, source and freshness; repeated collection preserves distinct observations; adapters have fixture and failure-path tests; throttling/retries/outcomes are observable; DuckDB/Parquet can be rebuilt from primary records.
-
-## 3. Market intelligence and timeline
-
-**Objectives:** Deliver platform rankings, metric timelines, growth calculations, comparisons, and explainable breakout detection.
-
-**Dependencies:** Phase 2 coverage, normalized metrics, and sufficient historical observations.
-
-**Completion criteria:** API and UI return rankings/timelines from stored observations; every chart indicates provider, time window, freshness, and coverage; formulas are versioned and tested on deterministic fixtures; empty/insufficient-history cases never fabricate values.
-
-## 4. Topics and cross-platform intelligence
-
-**Objectives:** Classify genres, subgenres, themes, and mechanics; connect comparable Roblox experiences and Fortnite islands; identify shared or platform-specific trends.
-
-**Dependencies:** Phases 2 and 3; labeled taxonomy and cross-platform mapping data.
-
-**Completion criteria:** Taxonomy is versioned; classifications include source/method and confidence; mapping tests cover ambiguous cases; cross-platform trends only appear with traceable supporting records and coverage indicators.
-
-## 5. Reports and alerts
-
-**Objectives:** Create reusable comparisons/reports and configurable local alerts for trends, growth, and watched games.
-
-**Dependencies:** Phases 2 and 3; phase 4 for topic-based reports.
-
-**Completion criteria:** Reports can be generated from reproducible query parameters and include source/time-window metadata; alert rules and delivery state persist; duplicate alerts are controlled; rule evaluation and report output have automated tests.
-
-## 6. Discovery and SEO
-
-**Objectives:** Analyze public game/island titles, descriptions, categories, discoverability signals, and keyword/topic coverage.
-
-**Dependencies:** Phases 2 and 4; verified public metadata sources and platform policies.
-
-**Completion criteria:** Recommendations cite observed fields and method; no ranking guarantee is implied; fields are freshness-aware; fixtures test normalization and suggestions; unsupported signals are explicitly unavailable.
-
-## 7. Social intelligence
-
-**Objectives:** Add compliant research integrations for YouTube and Reddit, Google Trends where API access is available, and TikTok only where legitimate account eligibility permits.
-
-**Dependencies:** Phase 2 provenance/retention controls; official access and policy review per provider.
-
-**Completion criteria:** Each adapter uses approved access, credentials, quotas, and retention rules; deleted/revoked data handling is tested; social signals are distinguished from platform gameplay metrics; integration can be disabled independently.
-
-## 8. Development Lab
-
-**Objectives:** Support game concept generation, market gap analysis, validation plans, and iteration tracking using deterministic evidence and optional cloud AI.
-
-**Dependencies:** Phases 3 and 4; AI provider interface and provenance.
-
-**Completion criteria:** Idea outputs link to evidence and separate measured facts from derived suggestions; AI is optional; generation inputs/outputs and model metadata are auditable; validation workflows have persistence and tests.
-
-## 9. Private creator analytics
-
-**Objectives:** Import or retrieve private analytics for games the user owns or is authorized to access.
-
-**Dependencies:** Phase 2 secure credential design; official platform integrations and user authorization.
-
-**Completion criteria:** Access requires explicit authorization and minimum scopes; tokens are stored securely; revoke/disconnect removes credentials; imported private metrics have separate access control and provenance; permission and revocation paths are tested.
-
-## 10. Studio collaboration
-
-**Objectives:** Add studio workspaces, roles, shared reports/watchlists, and collaborative workflows.
-
-**Dependencies:** Stable data model, identity/security design, and authorization model across phases 1–9.
-
-**Completion criteria:** Workspace boundaries and roles are enforced by API tests; audit events cover access changes; shared objects have explicit ownership; backup/export and account removal behaviors are documented and tested.
-
-## Immediate next steps
-
-1. Harden the M1 foundation and tests; remove misleading demo/status behavior.
-2. Specify normalized identity, metric, provenance, quality, and immutable history contracts.
-3. Design migration and verified backup/restore steps using a database copy; keep the existing SQLite files untouched.
-4. Verify official Roblox and Fortnite API schemas and restrictions; record exact sources and review dates in `DATA_SOURCES.md`.
-5. Build M2 migrations and collector tests before enabling any new collection by default.
+The next safe M2 work is a database-independent data contract and temporary-database tests. Do not migrate the configured SQLite database until its current schema/data have been inspected, a restorable backup verified, and migration behavior tested on a copy. See [data and history](knowledge/architecture/data-model-and-history.md) and [AGENTS.md](AGENTS.md).

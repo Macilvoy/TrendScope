@@ -1,69 +1,99 @@
 # TrendScope Agent Instructions
 
-## Product and platform scope
+## Authority and loading order
 
-TrendScope is a local Windows market intelligence and development suite for professional Roblox and Fortnite studios. Treat both platforms as first-class and equally supported. The long-term product includes market rankings and trends, competitor analytics, topics and mechanics, cross-platform insights, discovery/SEO, social research, reports/alerts, development planning, authorized creator analytics, and studio collaboration. Do not describe planned modules as implemented.
+- Canonical project Markdown and source code are authoritative. Hindsight is an optional, supplementary retrieval and synthesis layer; verify recalled claims against current files and cited evidence.
+- Read this file first. Then read only the concise root entry point relevant to the task: `README.md` for product/use, `CURRENT_STATUS.md` for implementation state, `ARCHITECTURE.md` for system boundaries, `ROADMAP.md` for proposals, or `DATA_SOURCES.md` for provider status.
+- Read `HANDOFF.md` when continuing active work. Then load only the topic documents relevant to the task using `knowledge/INDEX.md`. Do not read the entire knowledge base by default.
+- Load detailed research, dated observations, session history, decisions, and archived material only when needed. See `knowledge/README.md` for the hierarchy and `knowledge/MEMORY_POLICY.md` for record rules.
+- Use targeted Hindsight `recall` or `reflect` when prior decisions or history matter. Verify returned claims against canonical Markdown and source code.
+- Do not reread files already available in context unless you need to verify a detail or inspect a changed version.
+- Root entry points summarize and link to canonical detail; do not copy topic documents into them.
 
-## Stack and architecture
+## Writing and context efficiency
 
-Target stack: Python 3.13, FastAPI, Pydantic, SQLAlchemy and Alembic; React + TypeScript + Tailwind; PostgreSQL for primary records; DuckDB + Parquet for analytical/historical workloads; APScheduler initially; pytest and Playwright; pywebview for the Windows desktop shell. Use deterministic local analytics by default. Cloud AI providers are optional adapters; local LLM inference is not a requirement.
+- Use the STE-inspired writing policy in `knowledge/MEMORY_POLICY.md`. This policy does not claim ASD-STE100 compliance.
+- Use short, direct sentences, active voice, one instruction per sentence, and one topic per paragraph.
+- Use consistent terms. Remove redundant words and explanations. State conditions and expected outcomes explicitly.
+- Prefer precise technical terms. Preserve technical detail and nuance when simplification would reduce accuracy.
+- Apply this policy to agent instructions, implementation plans, task descriptions, handoffs, technical summaries, Hindsight entries, and research summaries.
+- Do not force simplified language into source code, API specifications, external quotations, or complex technical explanations where precision needs more detail.
+- Avoid repeating information already available in linked documents. Keep handoffs concise and record decisions, constraints, errors, and next actions.
+- Use targeted extraction instead of printing whole files, logs, or datasets. Preserve full diagnostic output when debugging needs it. Use RTK's `rtk bypass <command>` when its condensed output is incomplete or unusable.
+- Prefer reusable PowerShell command blocks for repeated local workflows. Keep commands scoped and preserve their exit codes and error details.
 
-Keep platform-independent records and metric definitions separate from provider adapters. Each provider collector must implement a documented interface, preserve source attribution, and report freshness, units, quality, and collection errors. Keep API boundaries explicit: UI calls the local FastAPI service; provider credentials and external requests stay in backend adapters; analytical files are derived data with a rebuild path.
+## Concise Reporting
 
-## Engineering conventions and quality
+- Lead with results. Report meaningful changes, decisions, verification, blockers, and required user actions.
+- Omit routine commands, inspected files, completed checks, unchanged components, repeated context, and obvious actions unless relevant.
+- Keep routine reports to 3–5 short bullets. For substantial tasks, summarize first and include only important details.
+- Never hide failures or claim unverified success. Do not invent next steps. Ask only necessary questions.
+- Default format: **Result** (accomplishment), **Changes** (important files or behavior), **Verification** (relevant pass/fail results), and **Next** only when user action is required.
 
-- Inspect the relevant code, tests, data model, and documentation before editing. Follow existing formatting unless a focused change improves consistency.
-- Prefer small typed modules, explicit Pydantic schemas, dependency-injected services, and clear error handling. Keep routes thin; keep provider-specific parsing inside its adapter.
-- Add tests for behavior and regression risks. Use temporary databases and mocked HTTP responses; tests must not call live providers or touch a user's real database.
-- Test the affected backend, frontend, migrations, or end-to-end flows after implementation. Report exact commands and results; distinguish checks that were not run.
-- Keep docs aligned with the code and record unverified assumptions explicitly.
+## Project scope and technical constraints
 
-## Data, migrations, and preservation
+- TrendScope is a local Windows market intelligence and development suite for Roblox and Fortnite studios. Treat both platforms as first-class. Product areas listed in the roadmap are not implemented unless verified in source.
+- Current code uses FastAPI, React/TypeScript/Vite, SQLAlchemy, SQLite, Roblox/Fortnite collectors, and in-process APScheduler. PostgreSQL, DuckDB/Parquet, Alembic migrations, analytics engines, AI providers, and a native desktop shell are planned, not current architecture. Check `CURRENT_STATUS.md` and `knowledge/architecture/` for details.
+- Keep platform-independent records and metric definitions separate from provider adapters. Keep external requests and credentials in backend adapters. Deterministic local analytics are the default; AI is optional and auditable.
+- Never fabricate values or provider capabilities. Missing data stays missing. Distinguish measured, estimated, derived, and AI-generated information and retain provenance.
+- Keep the local service bound to loopback by default. Do not bypass access controls or collect private creator analytics without authorized, supported access.
 
-- Never reset, delete, rewrite, or silently migrate user data. Never overwrite historical observations. Historical snapshots are append-only; corrections should be represented as new observations or explicit versioned correction records.
-- Before any schema migration, inspect the current schema and data, create and verify a restorable backup, and test the migration against a copy. Preserve original database files until the migrated result is validated.
-- Use Alembic for schema changes. Make migrations reversible where practical; document any irreversible transformation and obtain explicit approval first.
-- Distinguish observation time from processing time, deduplication identity, and freshness. Store UTC timestamps, metric units/definitions, provider/source identifiers, and raw provenance where policy permits.
+## Data and integration safety
 
-## Integrations and provenance
+- Never reset, delete, rewrite, or silently migrate user data. Historical observations are intended to be append-only; current code may not enforce this policy. Corrections must be explicit and versioned.
+- Before any schema migration, inspect current schema and data, create and verify a restorable backup, test against a copy, and preserve original files until validation is complete. Use Alembic for schema changes; document irreversible transformations and obtain explicit approval first.
+- Keep observation time, processing time, deduplication identity, units, freshness, source/provider, and provenance distinct where the data contract permits.
+- Verify current official provider docs, terms, auth, limits, retention, and permitted use before implementing or claiming integrations. Report partial or failed collections honestly.
+- Never commit credentials, tokens, cookies, private data, populated environment files, or secrets.
 
-- Verify API capabilities, terms, authentication, rate limits, retention, and permitted uses against current official provider documentation before implementing or claiming them. Link the official source and date the verification.
-- Build independent adapters with pagination, bounded concurrency, timeouts, retry/backoff for transient errors, rate-limit handling, and structured per-request outcomes. Never disguise a failed or partial collection as success.
-- Record where each value came from and when it was observed. Label values as measured, estimated, derived, or AI-generated. Preserve a reproducible derivation for computed metrics.
-- Do not scrape private surfaces, bypass access controls, or collect private creator analytics without explicit authorization and supported access.
+## Engineering workflow
 
-## Truthfulness and AI
+1. Inspect relevant source, tests, data model, docs, and working-tree changes before editing.
+2. Make focused, reviewable code or documentation changes. Do not overwrite unrelated user changes.
+3. Before Python commands, tests, or scripts, identify and use the documented project environment or dependency manager. Follow documented setup; do not use system Python when a project environment exists.
+4. If the intended environment is unclear or unavailable, investigate and report before installing or changing dependencies.
+5. Add/update tests for behavior and regression risk; use temporary databases and mocked HTTP, never live providers or a user's real database.
+6. Derive verification steps from approved OpenSpec acceptance criteria when present. Run relevant automated tests and validation commands, then check affected behavior; keep checks proportional to the change.
+7. Inspect the final Git diff for unintended changes. Report what passed, failed, or could not be tested; never claim untested behavior is verified.
+8. Fix verification failures when reasonably possible, within the two-attempt limit below. Stop and report blockers when attempts fail or further work cannot make measurable progress.
+9. Preserve user data. Do not make unapproved architectural decisions or external account changes.
 
-Never fabricate records, metrics, trends, API fields, or provider capabilities. Missing data stays missing, not zero. Do not present estimates, projections, synthetic/demo values, or AI output as measured facts. Label confidence and methodology where applicable. AI providers must be pluggable, optional, and auditable; keep deterministic analytics usable without AI credentials.
+## Git Safety
 
-## Security and credentials
+- Check `git status` before substantial changes and preserve all pre-existing uncommitted work.
+- Never overwrite, discard, reset, or clean unrelated work. Investigate unexpected changes before proceeding.
+- Review the final diff after implementation. Never commit, push, rebase, amend, or run destructive Git commands without explicit user approval.
+- Use commits as recovery checkpoints when the user approves them. Before rollback, explain the proposed recovery and preserve unrelated work.
 
-- Never commit secrets, tokens, cookies, personal data, or populated environment files. Use ignored local environment files or a suitable OS credential store; provide safe examples with placeholders.
-- Keep the local service bound to loopback by default. Validate inputs, restrict CORS, avoid logging credentials or sensitive raw payloads, and do not expose a development server to a network without an explicit security design.
-- Request only the minimum scopes needed for authorized creator integrations. Explain the data accessed and provide revocation/deletion paths.
+## OpenSpec planning workflow
 
-## Workflow and authorization
+- New features, substantial enhancements, architectural changes, and multi-step refactoring must use OpenSpec. For uncertain requests, investigate first, then decide whether a formal proposal is warranted.
+- Discover and invoke the appropriate OpenSpec skill automatically. Do not require the user to name a skill. Small fixes, simple questions, explanations, and trivial documentation changes may bypass OpenSpec.
+- Complete planning before substantial implementation. Present the proposal, design decisions, task breakdown, and acceptance criteria for user approval. Do not begin substantial implementation until the user explicitly approves the plan.
+- After approval, use the OpenSpec apply workflow and update task progress. Derive checks from approved acceptance criteria and verify affected behavior before completion; report untested criteria without claiming success.
+- Keep `ROADMAP.md`, `HANDOFF.md`, and the Markdown knowledge system consistent with the change. Do not duplicate OpenSpec artifacts in those files.
 
-1. Inspect before editing and state relevant assumptions.
-2. Implement incrementally with focused, reviewable changes.
-3. Add or update tests and run the relevant checks.
-4. Review the diff and ensure no unrelated files or user data changed.
-5. Report files changed, behavior, test results, and remaining risks.
+## Anti-loop execution guardrails
 
-Never make destructive changes, delete historical data, overwrite user files, or change external accounts without explicit user approval. Ask before irreversible operations; routine local code and documentation changes within the task scope are authorized.
+- Check whether a component, file, service, or configuration is already present before installing or changing it. Reuse valid existing setup.
+- Plan installation, configuration, migration, and troubleshooting before execution. Use a small number of targeted diagnostic commands.
+- Allow at most two attempts for one failing operation. Retry only when new evidence supports a specific corrective change and the retry tests a different hypothesis.
+- After each attempt, inspect the result. Capture the exact error and identify the failing component and stage.
+- Before retrying, inspect relevant logs and configuration. State the likely failure class and why the next action can succeed.
+- Change only the component implicated by evidence. Do not restart completed setup or repeat a command that produced the same error without new evidence.
+- Stop after two failures, two consecutive actions without measurable progress, repeated configuration changes without validation, or repeated work already completed.
+- Stop when the next action has uncertain value or depends on user input. Report progress and ask whether to continue if work becomes unexpectedly expensive or lengthy.
+- Require explicit approval before deleting data, resetting a database, removing a working installation, clearing caches that need large downloads, reinstalling a working component, or overwriting global configuration.
+- When stopping after failure, report what was attempted, what succeeded, the exact failure, changes made, what stayed unchanged, the likely cause, and the single best next action.
+- Never claim success without verification. Preserve full diagnostic output when debugging needs it.
 
-## AI agent handoff protocol
+## Documentation and memory maintenance
 
-Maintain the root `HANDOFF.md` as the authoritative current checkpoint. Update it after every significant task, before stopping a session, when work is interrupted or blocked, and whenever the user requests a handoff. Keep the current state concise; retain important decisions without appending an unbounded activity log.
-
-Every checkpoint must include:
-
-- Current project state and active objective.
-- Work completed and files created, modified, or deleted.
-- Important implementation decisions and their reasoning.
-- Tests/commands executed and actual results (or why they were not run).
-- Known bugs, errors, unresolved questions, and incomplete operations/processes.
-- Exact next steps in execution order.
-- Git branch and working-tree status; if unavailable, state why.
-
-Never include credentials or secrets. Distinguish verified facts from assumptions, do not claim completion without evidence, and disclose uncommitted changes. Before ending a task, verify that `HANDOFF.md` matches the actual project state.
+- `README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `CURRENT_STATUS.md`, `HANDOFF.md`, and `DATA_SOURCES.md` have distinct roles; their ownership and the detailed topic map are in `knowledge/INDEX.md`.
+- Every technical knowledge document must label information as **Verified fact**, **Decision**, **Proposal**, **Observation**, **Research**, or **Historical** as appropriate, with evidence and links. Never promote proposals to decisions without explicit user approval.
+- Keep one clear topic per knowledge file. Update links and `knowledge/INDEX.md` when files move or are materially changed. Preserve dated history; do not silently discard it.
+- Update `HANDOFF.md` at meaningful milestones in substantial multi-session work and before ending that work. Skip simple questions and trivial changes.
+- Keep it concise and actionable. Record the current objective, completed work, remaining tasks, blockers, exact next action, important decisions, verification status, and relevant Git state.
+- Link relevant OpenSpec changes instead of copying their specifications or task lists. Remove outdated checkpoint details when updating; describe verified project state, not assumptions.
+- Treat `HANDOFF.md` as the current continuation checkpoint, not a history archive. Never include secrets.
+- Hindsight may be used for targeted recall/reflect only when available. Do not treat its memories as canonical, auto-ingest whole sessions, or retain new memories unless requested/authorized.

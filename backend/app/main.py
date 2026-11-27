@@ -1,12 +1,13 @@
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from fastapi import FastAPI, Depends, HTTPException, Query
+from fastapi import FastAPI, APIRouter, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select, func, desc
+from sqlalchemy import select, func, desc, or_
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from .config import settings
-from .database import Base, engine, get_db
+from .database import Base, engine as default_engine, get_db, session_factory_for, ensure_sqlite_parent
 from .models import Game, GameSnapshot, Watchlist, WatchlistGame, CollectorRun
 from .schemas import GameCreate, GameOut, WatchlistCreate, WatchlistOut
 from .scheduler import start_scheduler, stop_scheduler
@@ -14,33 +15,26 @@ from .collectors.service import refresh_game, run_platform_collection
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    start_scheduler()
-    yield
-    stop_scheduler()
+router = APIRouter()
 
-app = FastAPI(title="TrendScope API", version="0.1.0", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-@app.get("/api/health")
+@router.get("/api/health")
 def health(db: Session = Depends(get_db)):
+    db.execute(select(1))
     return {
         "status": "ok",
         "app": settings.app_name,
         "time_utc": datetime.now(timezone.utc).isoformat(),
         "database": "connected",
-        "fortnite_api_configured": True,
+        "collectors": {
+            "roblox": {"enabled": settings.collection_enabled and settings.roblox_discovery_enabled},
+            "fortnite": {
+                "enabled": settings.collection_enabled and settings.fortnite_discovery_enabled,
+                "authentication_required": False,
+            },
+        },
     }
 
-@app.get("/api/dashboard/summary")
+@router.get("/api/dashboard/summary")
 def dashboard_summary(db: Session = Depends(get_db)):
     total = db.scalar(select(func.count(Game.id))) or 0
     roblox = db.scalar(select(func.count(Game.id)).where(Game.platform == "roblox")) or 0
@@ -55,7 +49,7 @@ def dashboard_summary(db: Session = Depends(get_db)):
         "latest_games": [GameOut.model_validate(x).model_dump(mode="json") for x in latest],
     }
 
-@app.get("/api/games", response_model=list[GameOut])
+@router.get("/api/games", response_model=list[GameOut])
 def list_games(
     platform: str | None = Query(default=None, pattern="^(roblox|fortnite)$"),
     search: str | None = None,
@@ -68,12 +62,13 @@ def list_games(
     if platform:
         stmt = stmt.where(Game.platform == platform)
     if search:
-        stmt = stmt.where(Game.name.ilike(f"%{search}%"))
+        search_pattern = f"%{search}%"
+        stmt = stmt.where(or_(Game.name.ilike(search_pattern), Game.external_id.ilike(search_pattern)))
     if watched is not None:
         stmt = stmt.where(Game.is_watched.is_(watched))
     return db.scalars(stmt.order_by(desc(Game.last_seen_at)).limit(limit).offset(offset)).all()
 
-@app.post("/api/games", response_model=GameOut)
+@router.post("/api/games", response_model=GameOut)
 def create_game(payload: GameCreate, db: Session = Depends(get_db)):
     existing = db.scalar(select(Game).where(
         Game.platform == payload.platform,
@@ -107,7 +102,7 @@ def snapshot_dict(snapshot):
         "source": snapshot.source,
     }
 
-@app.get("/api/games/{game_id}")
+@router.get("/api/games/{game_id}")
 def get_game(game_id: int, db: Session = Depends(get_db)):
     game = db.get(Game, game_id)
     if not game:
@@ -115,14 +110,14 @@ def get_game(game_id: int, db: Session = Depends(get_db)):
     latest = db.scalar(select(GameSnapshot).where(GameSnapshot.game_id == game_id).order_by(desc(GameSnapshot.collected_at)).limit(1))
     return {"game": GameOut.model_validate(game), "latest_snapshot": snapshot_dict(latest)}
 
-@app.get("/api/games/{game_id}/snapshots")
+@router.get("/api/games/{game_id}/snapshots")
 def get_snapshots(game_id: int, limit: int = Query(default=500, ge=1, le=5000), db: Session = Depends(get_db)):
     if not db.get(Game, game_id):
         raise HTTPException(404, "Game not found")
     rows = db.scalars(select(GameSnapshot).where(GameSnapshot.game_id == game_id).order_by(desc(GameSnapshot.collected_at)).limit(limit)).all()
     return [snapshot_dict(row) for row in reversed(rows)]
 
-@app.post("/api/games/{game_id}/refresh")
+@router.post("/api/games/{game_id}/refresh")
 async def refresh(game_id: int, db: Session = Depends(get_db)):
     game = db.get(Game, game_id)
     if not game:
@@ -130,7 +125,7 @@ async def refresh(game_id: int, db: Session = Depends(get_db)):
     ok = await refresh_game(game, db)
     return {"success": ok, "message": "Updated" if ok else "No verified data returned by this collector."}
 
-@app.post("/api/games/{game_id}/watch")
+@router.post("/api/games/{game_id}/watch")
 def toggle_watch(game_id: int, db: Session = Depends(get_db)):
     game = db.get(Game, game_id)
     if not game:
@@ -139,11 +134,11 @@ def toggle_watch(game_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"is_watched": game.is_watched}
 
-@app.get("/api/watchlists", response_model=list[WatchlistOut])
+@router.get("/api/watchlists", response_model=list[WatchlistOut])
 def list_watchlists(db: Session = Depends(get_db)):
     return db.scalars(select(Watchlist).order_by(Watchlist.name)).all()
 
-@app.post("/api/watchlists", response_model=WatchlistOut)
+@router.post("/api/watchlists", response_model=WatchlistOut)
 def create_watchlist(payload: WatchlistCreate, db: Session = Depends(get_db)):
     existing = db.scalar(select(Watchlist).where(Watchlist.name == payload.name))
     if existing:
@@ -154,7 +149,7 @@ def create_watchlist(payload: WatchlistCreate, db: Session = Depends(get_db)):
     db.refresh(item)
     return item
 
-@app.post("/api/watchlists/{watchlist_id}/games/{game_id}")
+@router.post("/api/watchlists/{watchlist_id}/games/{game_id}")
 def add_to_watchlist(watchlist_id: int, game_id: int, db: Session = Depends(get_db)):
     if not db.get(Watchlist, watchlist_id) or not db.get(Game, game_id):
         raise HTTPException(404, "Watchlist or game not found")
@@ -167,15 +162,54 @@ def add_to_watchlist(watchlist_id: int, game_id: int, db: Session = Depends(get_
         db.commit()
     return {"success": True}
 
-@app.get("/api/collectors/status")
+@router.get("/api/collectors/status")
 def collector_status(db: Session = Depends(get_db)):
     runs = db.scalars(select(CollectorRun).order_by(desc(CollectorRun.started_at)).limit(20)).all()
     return runs
 
-@app.post("/api/collectors/run")
+@router.post("/api/collectors/run")
 async def run_collectors(platform: str | None = Query(default=None, pattern="^(roblox|fortnite)$"), db: Session = Depends(get_db)):
     targets = [platform] if platform else ["roblox", "fortnite"]
     results = []
     for target in targets:
         results.append(await run_platform_collection(target, db))
     return {"results": results}
+
+def create_app(database_engine: Engine | None = None, *, create_tables: bool = True, enable_scheduler: bool = True) -> FastAPI:
+    """Build an API instance with isolated storage and explicit lifecycle side effects."""
+    selected_engine = database_engine if database_engine is not None else default_engine
+    session_factory = session_factory_for(selected_engine)
+
+    def get_app_db():
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if create_tables:
+            ensure_sqlite_parent(selected_engine)
+            Base.metadata.create_all(bind=selected_engine)
+        if enable_scheduler:
+            start_scheduler(session_factory)
+        try:
+            yield
+        finally:
+            if enable_scheduler:
+                stop_scheduler()
+
+    application = FastAPI(title="TrendScope API", version="0.1.0", lifespan=lifespan)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    application.dependency_overrides[get_db] = get_app_db
+    application.include_router(router)
+    return application
+
+app = create_app()

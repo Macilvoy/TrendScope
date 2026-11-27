@@ -1,6 +1,6 @@
 # TrendScope Changelog
 
-This log records verified project changes and documentation checkpoints. The original implementation history is unavailable because this directory is not a Git repository. Dates below are documentation/inspection dates, not claimed release dates for the M1 code.
+This log records verified project changes and documentation checkpoints. Available Git history contains only the initial scaffold commit, so it cannot reconstruct implementation changes made afterward. Dates below are documentation/inspection dates, not claimed release dates for the M1 code.
 
 ## 2026-11-26
 
@@ -26,4 +26,15 @@ This log records verified project changes and documentation checkpoints. The ori
 
 ## Unreleased
 
-- No application changes recorded.
+- No additional released changes are recorded here. The M1.5 implementation checkpoint is preserved in [the dated session record](knowledge/sessions/2026-11-26-m15-checkpoint.md); the current uncommitted work is summarized in `HANDOFF.md`.
+
+## 2026-11-27
+
+### Canonical Markdown system reorganized
+
+- Rewrote root overview files to keep status, architecture, roadmap, and provider entry points concise.
+- Split detailed current implementation, proposed architecture/data contract, current data/history behavior, collection flow, adapter behavior, local operations, provider research, and dated checkpoints into topic-specific knowledge files.
+- Preserved the previous detailed roadmap, project inspection, M1.5 checkpoint, and Hindsight setup note as dated proposal/history records.
+- Resolved the sample-chart status contradiction by verifying `frontend/src/App.tsx`: it renders an empty historical-data state. `ARCHITECTURE.md` and current implementation notes now reflect source; the 2026-11-26 handoff is retained as history.
+- Updated agent loading instructions to use the relevant concise entry points and task-specific documents rather than preloading the full knowledge base.
+- No application source, database, or Hindsight configuration/memories were modified.

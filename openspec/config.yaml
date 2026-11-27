@@ -1,0 +1,34 @@
+schema: spec-driven
+
+context: |
+  TrendScope is a local Windows market intelligence and development suite for Roblox and Fortnite studios.
+  Authority: source code defines implemented behavior; architecture and knowledge documents describe current and intended design; CURRENT_STATUS.md records progress; ROADMAP.md records long-term priorities; OpenSpec proposals and specs define individual planned changes.
+  Use ARCHITECTURE.md and knowledge/INDEX.md to find relevant design and evidence. Do not duplicate the knowledge base in OpenSpec artifacts.
+  Current stack: FastAPI, React/TypeScript/Vite, SQLAlchemy, SQLite, Roblox and Fortnite adapters, and in-process APScheduler. PostgreSQL, DuckDB/Parquet, Alembic, analytics engines, AI providers, and a desktop shell are planned only unless source verifies otherwise.
+  Preserve provenance: distinguish measured, estimated, derived, and AI-generated values; retain source/provider, observation time, units, freshness, quality, and collection outcome where supported. Keep unknown values missing.
+  Keep platform-independent records and metrics separate from provider adapters. Keep external requests and credentials in backend adapters. Deterministic local analytics are the default; AI is optional and auditable.
+  Treat historical observations as intended append-only. Do not silently migrate or reset user data. Before schema migration, inspect data, verify a restorable backup, and test on a copy. Verify official provider terms, authentication, limits, and permitted use before integration claims or implementation.
+  Keep local services bound to loopback by default. Do not bypass access controls or collect private creator analytics without authorized, supported access.
+  Follow AGENTS.md for governing engineering and documentation workflows. Label knowledge claims by status and evidence; proposals are not decisions or implemented behavior.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

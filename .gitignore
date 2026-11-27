@@ -1,5 +1,7 @@
 ﻿# Python environments and generated files
 .venv/
+.hindsight-venv/
+.hindsight-data/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -42,3 +44,4 @@ coverage/
 .idea/
 .DS_Store
 Thumbs.db
+/tools/rtk/

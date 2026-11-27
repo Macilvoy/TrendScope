@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 class GameCreate(BaseModel):
     platform: str = Field(pattern="^(roblox|fortnite)$")
@@ -24,8 +24,7 @@ class GameOut(BaseModel):
     is_watched: bool
     first_seen_at: datetime
     last_seen_at: datetime
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class WatchlistCreate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
@@ -36,5 +35,4 @@ class WatchlistOut(BaseModel):
     name: str
     description: str | None
     created_at: datetime
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
