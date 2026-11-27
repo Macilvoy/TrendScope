@@ -1,6 +1,7 @@
 import httpx
 from .base import BaseCollector, NormalizedGame
 from ..config import settings
+from ..domain.data_contract import FailureScope
 
 
 def _items(payload):
@@ -18,6 +19,7 @@ class FortniteCollector(BaseCollector):
     base_url = "https://api.fortnite.com/ecosystem/v1"
 
     def __init__(self):
+        super().__init__()
         self.client = httpx.AsyncClient(
             timeout=settings.fortnite_request_timeout,
             headers={"Accept": "application/json", "User-Agent": "TrendScope/0.1"},
@@ -46,6 +48,7 @@ class FortniteCollector(BaseCollector):
                 category=item.get("category"),
                 raw=item,
                 discovery_source="fortnite_data_api_islands",
+                expected_metric_keys=(),
             ))
         return results
 
@@ -64,8 +67,17 @@ class FortniteCollector(BaseCollector):
             if metrics_response.is_success:
                 metrics_raw = metrics_response.json()
                 metrics = self._normalize_metrics(metrics_raw)
-        except httpx.HTTPError:
-            pass
+        except httpx.HTTPError as exc:
+            self.record_failure(
+                FailureScope.ITEM,
+                f"Fortnite 24-hour metrics request for island {external_id} failed: {exc or type(exc).__name__}",
+            )
+        else:
+            if not metrics_response.is_success:
+                self.record_failure(
+                    FailureScope.ITEM,
+                    f"Fortnite 24-hour metrics request for island {external_id} returned HTTP {metrics_response.status_code}",
+                )
         code = metadata.get("code", external_id)
         title = metadata.get("title") or metadata.get("displayName") or f"Fortnite island {code}"
         return NormalizedGame(
@@ -80,6 +92,15 @@ class FortniteCollector(BaseCollector):
             metrics=metrics,
             raw={"metadata": metadata, "metrics": metrics_raw},
             discovery_source="fortnite_data_api",
+            expected_metric_keys=(
+                "peak_ccu",
+                "minutes_played",
+                "minutes_per_player",
+                "plays",
+                "favorites",
+                "unique_players",
+                "likes",
+            ),
         )
 
     @staticmethod

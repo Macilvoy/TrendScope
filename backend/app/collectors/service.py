@@ -1,15 +1,74 @@
 import json
 import logging
 from datetime import datetime, timezone
+from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..models import Game, GameSnapshot, DiscoveryEvent, CollectorRun
+from ..domain.data_contract import (
+    CollectionFailure,
+    CollectionStatus,
+    FailureScope,
+    ValueState,
+)
 from .roblox import RobloxCollector
 from .fortnite import FortniteCollector
+from .observation_mapping import (
+    CollectionContext,
+    build_collection_outcome,
+    map_normalized_game,
+)
 
 log = logging.getLogger(__name__)
 
-def _upsert_game(db: Session, item):
+
+def _collection_outcome(
+    collection_id: str,
+    platform: str,
+    source: str,
+    started_at: datetime,
+    completed_at: datetime,
+    successful_item_count: int,
+    failures,
+):
+    context = CollectionContext(
+        collection_id=collection_id,
+        platform=platform,
+        source=source,
+        started_at=started_at,
+        processed_at=completed_at,
+    )
+    return build_collection_outcome(
+        context,
+        completed_at=completed_at,
+        successful_item_count=successful_item_count,
+        failures=failures,
+    )
+
+
+def _failure_summary(failures) -> str | None:
+    details = "\n".join(failure.detail for failure in failures)
+    return details[:4000] or None
+
+
+def _apply_run_outcome(run: CollectorRun, outcome) -> None:
+    if outcome.status is CollectionStatus.PARTIAL:
+        run.status = "partial"
+    elif outcome.status is CollectionStatus.FAILED:
+        # Keep the legacy API status for fully failed runs.
+        run.status = "error"
+    else:
+        run.status = "success"
+    run.finished_at = outcome.completed_at
+    run.error = _failure_summary(outcome.failures)
+
+
+def _upsert_game(
+    db: Session,
+    item,
+    collection_id: str | None = None,
+    collection_started_at: datetime | None = None,
+):
     game = db.scalar(select(Game).where(
         Game.platform == item.platform,
         Game.external_id == item.external_id
@@ -29,6 +88,24 @@ def _upsert_game(db: Session, item):
     game.last_seen_at = now
     db.add(DiscoveryEvent(game_id=game.id, source=item.discovery_source))
     metrics = item.metrics or {}
+    context = CollectionContext(
+        collection_id=collection_id or f"manual-refresh:{uuid4()}",
+        platform=item.platform,
+        source=item.discovery_source,
+        started_at=collection_started_at or now,
+        processed_at=now,
+    )
+    observations = map_normalized_game(item, context, item.expected_metric_keys)
+    snapshot_metrics = {}
+    for observation in observations:
+        metric_key = observation.metric_key
+        if item.platform == "fortnite" and metric_key == "recommendations":
+            metric_key = "likes"
+        snapshot_metrics[metric_key] = (
+            observation.value
+            if observation.value_state is ValueState.OBSERVED
+            else None
+        )
     bucket = now.replace(minute=0, second=0, microsecond=0)
     exists = db.scalar(select(GameSnapshot.id).where(
         GameSnapshot.game_id == game.id,
@@ -38,35 +115,44 @@ def _upsert_game(db: Session, item):
         db.add(GameSnapshot(
             game_id=game.id,
             collected_at=bucket,
-            ccu=metrics.get("ccu"),
-            visits=metrics.get("visits"),
-            plays=metrics.get("plays"),
-            favorites=metrics.get("favorites"),
-            likes=metrics.get("likes"),
-            dislikes=metrics.get("dislikes"),
-            minutes_played=metrics.get("minutes_played"),
-            minutes_per_player=metrics.get("minutes_per_player"),
-            unique_players=metrics.get("unique_players"),
-            peak_ccu=metrics.get("peak_ccu"),
+            ccu=snapshot_metrics.get("ccu"),
+            visits=snapshot_metrics.get("visits"),
+            plays=snapshot_metrics.get("plays"),
+            favorites=snapshot_metrics.get("favorites"),
+            likes=snapshot_metrics.get("likes"),
+            dislikes=snapshot_metrics.get("dislikes"),
+            minutes_played=snapshot_metrics.get("minutes_played"),
+            minutes_per_player=snapshot_metrics.get("minutes_per_player"),
+            unique_players=snapshot_metrics.get("unique_players"),
+            peak_ccu=snapshot_metrics.get("peak_ccu"),
             source=item.discovery_source,
             raw_json=json.dumps(item.raw) if item.raw else None,
         ))
     return game, created
 
 async def run_platform_collection(platform: str, db: Session):
-    run = CollectorRun(platform=platform, status="running")
+    started_at = datetime.now(timezone.utc)
+    run = CollectorRun(platform=platform, status="running", started_at=started_at)
     db.add(run)
     db.commit()
     collector = RobloxCollector() if platform == "roblox" else FortniteCollector()
+    successful_item_count = 0
+    item_failures: list[CollectionFailure] = []
     try:
         discovered = await collector.discover()
         new_count = 0
         updated_count = 0
         for item in discovered:
-            _, created = _upsert_game(db, item)
+            _, created = _upsert_game(
+                db,
+                item,
+                collection_id=f"collector-run:{run.id}",
+                collection_started_at=run.started_at,
+            )
             new_count += int(created)
             updated_count += int(not created)
         db.commit()
+        successful_item_count += len(discovered)
 
         # Refresh only explicitly watched games on the scheduled pass. This keeps
         # request volume bounded while allowing users to expand coverage manually.
@@ -78,23 +164,55 @@ async def run_platform_collection(platform: str, db: Session):
             try:
                 tracked_item = await collector.fetch_game(watched_game.external_id)
                 if tracked_item:
-                    _upsert_game(db, tracked_item)
-                    refreshed_count += 1
+                    _upsert_game(
+                        db,
+                        tracked_item,
+                        collection_id=f"collector-run:{run.id}",
+                        collection_started_at=run.started_at,
+                    )
                     db.commit()
+                    refreshed_count += 1
+                    successful_item_count += 1
             except Exception as refresh_error:
                 log.warning("Could not refresh watched %s game %s: %s", platform, watched_game.external_id, refresh_error)
+                item_failures.append(CollectionFailure(
+                    scope=FailureScope.ITEM,
+                    detail=f"Could not refresh watched {platform} game {watched_game.external_id}: {refresh_error}",
+                ))
                 db.rollback()
-        run.status = "success"
+        completed_at = datetime.now(timezone.utc)
+        outcome = _collection_outcome(
+            collection_id=f"collector-run:{run.id}",
+            platform=platform,
+            source=f"{platform}_collector",
+            started_at=started_at,
+            completed_at=completed_at,
+            successful_item_count=successful_item_count,
+            failures=(*collector.failures, *item_failures),
+        )
+        _apply_run_outcome(run, outcome)
         run.discovered_count = new_count
         run.updated_count = updated_count + refreshed_count
-        run.finished_at = datetime.now(timezone.utc)
         db.commit()
         return {"platform": platform, "discovered": len(discovered), "new": new_count, "updated": updated_count, "watched_refreshed": refreshed_count}
     except Exception as exc:
         db.rollback()
-        run.status = "error"
-        run.error = str(exc)[:4000]
-        run.finished_at = datetime.now(timezone.utc)
+        completed_at = datetime.now(timezone.utc)
+        failures = [*collector.failures, *item_failures]
+        failures.append(CollectionFailure(
+            scope=FailureScope.REQUEST,
+            detail=f"{platform} collection failed: {exc}",
+        ))
+        outcome = _collection_outcome(
+            collection_id=f"collector-run:{run.id}",
+            platform=platform,
+            source=f"{platform}_collector",
+            started_at=started_at,
+            completed_at=completed_at,
+            successful_item_count=successful_item_count,
+            failures=failures,
+        )
+        _apply_run_outcome(run, outcome)
         db.add(run)
         db.commit()
         log.exception("%s collection failed", platform)
@@ -104,12 +222,48 @@ async def run_platform_collection(platform: str, db: Session):
 
 async def refresh_game(game: Game, db: Session):
     collector = RobloxCollector() if game.platform == "roblox" else FortniteCollector()
+    started_at = datetime.now(timezone.utc)
+    collection_id = f"manual-refresh:{uuid4()}"
     try:
         item = await collector.fetch_game(game.external_id)
         if item:
-            _upsert_game(db, item)
+            _upsert_game(
+                db,
+                item,
+                collection_id=collection_id,
+                collection_started_at=started_at,
+            )
             db.commit()
+        outcome = _collection_outcome(
+            collection_id=collection_id,
+            platform=game.platform,
+            source=f"{game.platform}_collector",
+            started_at=started_at,
+            completed_at=datetime.now(timezone.utc),
+            successful_item_count=int(item is not None),
+            failures=collector.failures,
+        )
+        for failure in outcome.failures:
+            log.warning("Manual %s refresh: %s", game.platform, failure.detail)
+        if item:
             return True
         return False
+    except Exception as exc:
+        failures = [*collector.failures, CollectionFailure(
+            scope=FailureScope.ITEM,
+            detail=f"Manual {game.platform} refresh for {game.external_id} failed: {exc}",
+        )]
+        outcome = _collection_outcome(
+            collection_id=collection_id,
+            platform=game.platform,
+            source=f"{game.platform}_collector",
+            started_at=started_at,
+            completed_at=datetime.now(timezone.utc),
+            successful_item_count=0,
+            failures=failures,
+        )
+        for failure in outcome.failures:
+            log.warning("Manual %s refresh: %s", game.platform, failure.detail)
+        raise
     finally:
         await collector.close()

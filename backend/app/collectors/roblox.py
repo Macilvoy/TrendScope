@@ -1,6 +1,7 @@
 import httpx
 from .base import BaseCollector, NormalizedGame
 from ..config import settings
+from ..domain.data_contract import FailureScope
 
 
 def _walk_dicts(value):
@@ -20,6 +21,7 @@ class RobloxCollector(BaseCollector):
     search_url = "https://apis.roblox.com/search-api/omni-search"
 
     def __init__(self):
+        super().__init__()
         self.client = httpx.AsyncClient(
             timeout=settings.roblox_request_timeout,
             headers={"User-Agent": settings.roblox_user_agent, "Accept": "application/json"},
@@ -58,9 +60,14 @@ class RobloxCollector(BaseCollector):
                         metrics={"ccu": item.get("playerCount") or item.get("playing")},
                         raw=item,
                         discovery_source=f"roblox_omni_search:{query}",
+                        expected_metric_keys=("ccu",),
                     )
-            except httpx.HTTPError:
+            except httpx.HTTPError as exc:
                 # One failed keyword must not stop other discovery queries.
+                self.record_failure(
+                    FailureScope.REQUEST,
+                    f"Roblox discovery query '{query}' failed: {exc or type(exc).__name__}",
+                )
                 continue
         return list(found.values())
 
@@ -79,8 +86,17 @@ class RobloxCollector(BaseCollector):
             fav_response = await self.client.get(f"{self.games_url}/{universe_id}/favorites/count")
             if fav_response.is_success:
                 favorites = (fav_response.json() or {}).get("favoritesCount")
-        except httpx.HTTPError:
-            pass
+        except httpx.HTTPError as exc:
+            self.record_failure(
+                FailureScope.ITEM,
+                f"Roblox favorites request for universe {universe_id} failed: {exc or type(exc).__name__}",
+            )
+        else:
+            if not fav_response.is_success:
+                self.record_failure(
+                    FailureScope.ITEM,
+                    f"Roblox favorites request for universe {universe_id} returned HTTP {fav_response.status_code}",
+                )
         try:
             votes_response = await self.client.get("https://games.roblox.com/v1/games/votes", params={"universeIds": universe_id})
             if votes_response.is_success:
@@ -92,8 +108,18 @@ class RobloxCollector(BaseCollector):
                     dislikes = None
             else:
                 dislikes = None
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
             dislikes = None
+            self.record_failure(
+                FailureScope.ITEM,
+                f"Roblox votes request for universe {universe_id} failed: {exc or type(exc).__name__}",
+            )
+        else:
+            if not votes_response.is_success:
+                self.record_failure(
+                    FailureScope.ITEM,
+                    f"Roblox votes request for universe {universe_id} returned HTTP {votes_response.status_code}",
+                )
         return NormalizedGame(
             platform="roblox",
             external_id=universe_id,
@@ -111,6 +137,7 @@ class RobloxCollector(BaseCollector):
             },
             raw=item,
             discovery_source="roblox_games_api",
+            expected_metric_keys=("ccu", "visits", "favorites", "likes", "dislikes"),
         )
 
     async def close(self):

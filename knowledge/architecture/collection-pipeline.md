@@ -7,13 +7,19 @@ created_at: 2026-11-27
 updated_at: 2026-11-27
 source:
   - ../../backend/app/collectors/base.py
+  - ../../backend/app/collectors/observation_mapping.py
+  - ../../backend/app/collectors/roblox.py
+  - ../../backend/app/collectors/fortnite.py
   - ../../backend/app/collectors/service.py
   - ../../backend/app/scheduler.py
   - ../../backend/app/main.py
+  - ../../backend/tests/test_collector_failures.py
+  - ../../backend/tests/test_collection_pipeline.py
   - ../../ARCHITECTURE.md
 evidence:
   - "run_platform_collection() creates a CollectorRun, discovers games, upserts metadata/events, then refreshes watched games up to 100 for that platform."
   - "refresh_game() fetches and upserts one game without creating a CollectorRun."
+  - "The production service maps normalized results before projecting metrics into existing snapshots and uses structured failures for collection outcomes."
   - "scheduler.py registers in-process interval jobs with max_instances=1."
 confidence: high
 scope: current-project
@@ -31,6 +37,8 @@ Scheduled and manual platform collection call `run_platform_collection()`. It cr
 The scheduler runs in the API process. It schedules enabled platform jobs at a configured interval (default 60 minutes, minimum five) and uses `max_instances=1`. Job schedule state is not persisted across restarts.
 
 Manual per-game refresh calls `refresh_game()` directly and does not create a `CollectorRun`. Upserts also add a discovery event when refreshing an existing game. Snapshot writes use the hourly bucket described in [data model/history](data-model-and-history.md).
+
+The database-independent [observation mapper](data-contract.md#verified-fact-normalized-collector-mapping) now runs before existing snapshot writes. It projects values into the same hourly bucket and columns; observation records are not persisted. Roblox search/favorites/votes and Fortnite metrics HTTP failures flow into collection outcomes. Partial scheduled runs use `CollectorRun.status = "partial"` and retain details in `CollectorRun.error`; all-failed runs keep legacy status `"error"`. Manual refresh logs failure details and keeps its boolean API response.
 
 ## Current reliability limits
 

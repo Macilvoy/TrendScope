@@ -6,19 +6,29 @@ status: verified
 created_at: 2026-11-27
 updated_at: 2026-11-27
 source:
+  - ../../backend/app/collectors/observation_mapping.py
+  - ../../backend/app/collectors/service.py
+  - ../../backend/app/collectors/roblox.py
+  - ../../backend/app/collectors/fortnite.py
   - ../../backend/app/domain/data_contract.py
+  - ../../backend/tests/test_observation_mapping.py
+  - ../../backend/tests/test_collector_failures.py
+  - ../../backend/tests/test_collection_pipeline.py
   - ../../backend/tests/test_data_contract.py
   - ../../backend/tests/contract_sqlite_adapter.py
   - ../../backend/tests/test_contract_sqlite_adapter.py
-  - ../../openspec/changes/define-data-contract-test-baseline/specs/observation-data-contract/spec.md
+  - ../../openspec/specs/observation-data-contract/spec.md
+  - ../../openspec/specs/collector-observation-mapping/spec.md
 evidence:
   - "Domain contract models validate observation and collection semantics without importing SQLAlchemy or database types."
+  - "A standalone mapper converts normalized Roblox and Fortnite metrics and explicit collection failures into domain contracts without importing SQLAlchemy."
   - "Focused tests cover validation and persistence through a temporary SQLite adapter with separate SQLAlchemy metadata."
 confidence: high
 scope: current-project
 related:
   - ./data-model-and-history.md
   - ./target-architecture.md
+  - ../../openspec/specs/collector-observation-mapping/spec.md
 supersedes: []
 ---
 
@@ -52,20 +62,33 @@ Numeric validation rejects booleans, numeric strings, NaN, and infinity instead 
 
 Collection statuses are `running`, `success`, `partial`, and `failed`. Running outcomes have no completion time or failures. Finished outcomes require completion time. Partial and failed outcomes require request- or item-scoped failure details. `finish()` only transitions a running outcome to a finished status.
 
+## Verified fact: Normalized collector mapping
+
+`app.collectors.observation_mapping` maps `NormalizedGame` results into `Observation` records. It has no SQLAlchemy import. `app.collectors.service` uses these records to project metrics into the existing `GameSnapshot` columns; it does not persist observation records.
+
+- Roblox maps `ccu` to players and maps `visits`, `favorites`, `likes`, and `dislikes` to counts.
+- Fortnite maps `peak_ccu` to players; play-time metrics to `minutes` or `minutes/player`; and `plays`, `favorites`, `unique_players`, and `recommendations` to counts. The collector currently exposes recommendations under `likes`; the mapper restores the canonical `recommendations` key by platform.
+- Callers supply expected metric keys. A returned `None` or absent expected key becomes `missing`. Numeric zero stays `observed`; booleans, strings, and non-finite numbers become `invalid`. The mapper does not infer `unavailable` without a provider signal.
+- UUID5 IDs derive from collection ID, platform, provider entity ID, and canonical metric key. Replaying the same immutable input and context yields the same observation IDs. A new collection ID yields distinct IDs.
+- Source-reported metric timestamps are not present in `NormalizedGame`, so `observed_at` stays absent. The supplied processing time becomes `processed_at`. Direct numeric provider values use quality `measured`; raw payload is omitted.
+- The outcome builder uses explicit successful-item counts and supplied request/item failures. No failures yields `success`; failures with successful items yield `partial`; failures with no successful items yield `failed`.
+
+Roblox discovery-query, favorites, and votes HTTP failures and Fortnite 24-hour metrics HTTP failures are retained as structured collector failures. Scheduled collection passes them to the outcome builder and stores details in the existing `CollectorRun.error` field. Partial runs use `CollectorRun.status = "partial"`; fully failed runs keep legacy status `"error"`. Manual refresh logs failures and keeps its existing response shape.
+
 ## Verified fact: Isolated SQLite test adapter
 
 `tests/contract_sqlite_adapter.py` defines a test-owned SQLAlchemy `MetaData` and table. It persists observation JSON in the existing temporary SQLite fixture. Tests verify UTC round trips, duplicate/conflict behavior, all value states, and separation from production `Base.metadata`. The adapter is not imported by production code and does not alter application schema or stored data.
 
-Focused verification uses the project `.venv` Python 3.13 environment. The requirements are in the [approved OpenSpec spec](../../openspec/changes/define-data-contract-test-baseline/specs/observation-data-contract/spec.md).
+Focused verification uses the project `.venv` Python 3.13 environment. The contract is defined in the [main OpenSpec spec](../../openspec/specs/observation-data-contract/spec.md). The original implementation plan is [archived](../../openspec/changes/archive/2026-11-27-define-data-contract-test-baseline/proposal.md).
 
 ## Historical proposal status
 
-This document began as a proposal on 2026-11-27. The observation and collection semantics above are now verified in code. The proposal did not approve production persistence, migrations, or provider mappings; those remain deferred.
+This document began as a proposal on 2026-11-27. Observation and collection semantics and the standalone initial Roblox/Fortnite mappings are now verified in code. The proposal did not approve production persistence, migrations, or collector orchestration integration; those remain deferred.
 
 ## Deferred
 
 - Production persistence, schema migration, and database mapping.
-- Provider-specific generation of stable observation IDs.
-- Metric registry, canonical unit vocabulary, and unit conversion rules.
-- Source-specific quality assignment rules and provider metric mappings.
-- Integration with current collectors or API schemas.
+- Persisting observations in production storage or exposing them through API schemas.
+- Complete metric registry, canonical unit vocabulary, and unit conversion rules.
+- Source-specific quality rules beyond the initial measured classification.
+

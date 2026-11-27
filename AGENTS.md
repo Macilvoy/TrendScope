@@ -4,10 +4,10 @@
 
 - Canonical project Markdown and source code are authoritative. Hindsight is an optional, supplementary retrieval and synthesis layer; verify recalled claims against current files and cited evidence.
 - Read this file first. Then read only the concise root entry point relevant to the task: `README.md` for product/use, `CURRENT_STATUS.md` for implementation state, `ARCHITECTURE.md` for system boundaries, `ROADMAP.md` for proposals, or `DATA_SOURCES.md` for provider status.
-- Read `HANDOFF.md` when continuing active work. Then load only the topic documents relevant to the task using `knowledge/INDEX.md`. Do not read the entire knowledge base by default.
+- Read `HANDOFF.md` when continuing active work. Load only relevant topic documents via `knowledge/INDEX.md` and active OpenSpec specs for the task. Do not read the entire knowledge base or explore unrelated completed or archived OpenSpec changes.
 - Load detailed research, dated observations, session history, decisions, and archived material only when needed. See `knowledge/README.md` for the hierarchy and `knowledge/MEMORY_POLICY.md` for record rules.
 - Use targeted Hindsight `recall` or `reflect` when prior decisions or history matter. Verify returned claims against canonical Markdown and source code.
-- Do not reread files already available in context unless you need to verify a detail or inspect a changed version.
+- Batch related file reads and searches in parallel. Avoid unnecessary sequential reads and do not reread unchanged files already in context.
 - Root entry points summarize and link to canonical detail; do not copy topic documents into them.
 
 ## Writing and context efficiency
@@ -19,7 +19,7 @@
 - Apply this policy to agent instructions, implementation plans, task descriptions, handoffs, technical summaries, Hindsight entries, and research summaries.
 - Do not force simplified language into source code, API specifications, external quotations, or complex technical explanations where precision needs more detail.
 - Avoid repeating information already available in linked documents. Keep handoffs concise and record decisions, constraints, errors, and next actions.
-- Use targeted extraction instead of printing whole files, logs, or datasets. Preserve full diagnostic output when debugging needs it. Use RTK's `rtk bypass <command>` when its condensed output is incomplete or unusable.
+- Use targeted line-range reads and targeted extraction instead of repeatedly loading full files, logs, or datasets. Preserve full diagnostic output when debugging needs it. Use RTK's `rtk bypass <command>` when its condensed output is incomplete or unusable.
 - Prefer reusable PowerShell command blocks for repeated local workflows. Keep commands scoped and preserve their exit codes and error details.
 
 ## Concise Reporting
@@ -49,11 +49,11 @@
 ## Engineering workflow
 
 1. Inspect relevant source, tests, data model, docs, and working-tree changes before editing.
-2. Make focused, reviewable code or documentation changes. Do not overwrite unrelated user changes.
+2. Execute straightforward tasks autonomously; skip redundant planning and progress updates. Make focused, reviewable code or documentation changes. Do not overwrite unrelated user changes.
 3. Before Python commands, tests, or scripts, identify and use the documented project environment or dependency manager. Follow documented setup; do not use system Python when a project environment exists.
 4. If the intended environment is unclear or unavailable, investigate and report before installing or changing dependencies.
 5. Add/update tests for behavior and regression risk; use temporary databases and mocked HTTP, never live providers or a user's real database.
-6. Derive verification steps from approved OpenSpec acceptance criteria when present. Run relevant automated tests and validation commands, then check affected behavior; keep checks proportional to the change.
+6. Derive verification steps from approved OpenSpec acceptance criteria when present. Verify changes with focused tests and one final validation pass, then check affected behavior; keep checks proportional to the change.
 7. Inspect the final Git diff for unintended changes. Report what passed, failed, or could not be tested; never claim untested behavior is verified.
 8. Fix verification failures when reasonably possible, within the two-attempt limit below. Stop and report blockers when attempts fail or further work cannot make measurable progress.
 9. Preserve user data. Do not make unapproved architectural decisions or external account changes.
