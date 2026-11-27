@@ -30,4 +30,4 @@ This workflow is tool-independent. Follow the concise loading hierarchy in [READ
 
 ## Hindsight (optional)
 
-Use targeted recall when it can surface relevant past context. Open the canonical path returned and verify it against current docs/source. If Hindsight differs, the canonical evidence wins. Retain only curated durable facts or concise useful outcomes, with path/status/date where possible. Do not ingest whole source trees or sessions automatically. Follow [Hindsight Usage Policy](HINDSIGHT.md).
+Skip Hindsight for routine tasks. Use targeted recall when prior context may change the answer, then verify returned paths against current docs/source. Reserve reflect for synthesis across memories when targeted recall and canonical files do not resolve the question; use the low budget by default. If Hindsight differs, canonical evidence wins. Retain only curated durable facts or concise useful outcomes, with path/status/date where possible. Do not ingest whole source trees or sessions automatically. Follow [Hindsight Usage Policy](HINDSIGHT.md).
