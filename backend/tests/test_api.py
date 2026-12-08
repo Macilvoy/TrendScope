@@ -25,7 +25,11 @@ def test_factory_construction_has_no_database_or_scheduler_side_effects(test_dat
     monkeypatch.setattr(main, "start_scheduler", lambda *_: (_ for _ in ()).throw(AssertionError("scheduler started")))
     monkeypatch.setattr(main, "stop_scheduler", lambda: (_ for _ in ()).throw(AssertionError("scheduler stopped")))
 
-    application = main.create_app(database_engine=engine, create_tables=False, enable_scheduler=False)
+    application = main.create_app(
+        database_engine=engine,
+        create_tables=True,
+        enable_scheduler=True,
+    )
 
     assert application is not None
     assert not database_path.exists()
@@ -39,7 +43,11 @@ def test_lifespan_creates_isolated_schema_and_starts_then_stops_scheduler(test_d
     lifecycle_calls = []
     monkeypatch.setattr(main, "start_scheduler", lambda factory: lifecycle_calls.append(("start", factory)))
     monkeypatch.setattr(main, "stop_scheduler", lambda: lifecycle_calls.append(("stop", None)))
-    application = main.create_app(database_engine=engine, enable_scheduler=True)
+    application = main.create_app(
+        database_engine=engine,
+        create_tables=True,
+        enable_scheduler=True,
+    )
 
     with TestClient(application):
         assert database_path.exists()

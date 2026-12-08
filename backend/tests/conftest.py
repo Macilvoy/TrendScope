@@ -21,7 +21,11 @@ def test_database(tmp_path):
 @pytest.fixture
 def client(test_database):
     engine, _ = test_database
-    application = create_app(database_engine=engine, enable_scheduler=False)
+    application = create_app(
+        database_engine=engine,
+        create_tables=True,
+        enable_scheduler=False,
+    )
     with TestClient(application) as test_client:
         yield test_client
 

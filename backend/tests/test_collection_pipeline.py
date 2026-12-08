@@ -11,6 +11,8 @@ from app.collectors import service
 from app.database import Base
 from app.domain.data_contract import CollectionFailure, FailureScope
 from app.models import CollectorRun, Game, GameSnapshot
+from app.observations.models import CollectionOutcomeRecord, ObservationRecord
+from app.observations.repository import ObservationRepository
 
 
 @pytest.fixture
@@ -27,6 +29,17 @@ def database_session(tmp_path):
             yield db
     finally:
         engine.dispose()
+
+
+def bind_observation_repository(monkeypatch, db):
+    """Keep observation persistence on the same isolated DB as this test."""
+    factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
+    monkeypatch.setattr(
+        service,
+        "_observation_repository",
+        ObservationRepository(factory),
+    )
+    return factory
 
 
 def make_game(platform, external_id, metrics, **overrides):
@@ -280,3 +293,73 @@ def test_collector_api_keeps_response_fields_and_surfaces_partial_run(client, mo
     }
     assert status["status"] == "partial"
     assert status["error"] == "Roblox discovery query failed: offline"
+
+
+def test_scheduled_collection_persists_observations_and_partial_outcome(
+    database_session, monkeypatch
+):
+    factory = bind_observation_repository(monkeypatch, database_session)
+
+    class PartialCollector:
+        def __init__(self):
+            self.failures = [CollectionFailure(
+                scope=FailureScope.REQUEST,
+                detail="Roblox discovery query failed: offline",
+            )]
+
+        async def discover(self):
+            return [make_game("roblox", "R-persist", {"ccu": 6, "visits": 42})]
+
+        async def close(self):
+            pass
+
+    monkeypatch.setattr(service, "RobloxCollector", PartialCollector)
+
+    result = asyncio.run(service.run_platform_collection("roblox", database_session))
+
+    with factory() as session:
+        observations = session.scalars(
+            select(ObservationRecord).where(
+                ObservationRecord.provider_entity_id == "R-persist"
+            )
+        ).all()
+        outcomes = session.scalars(select(CollectionOutcomeRecord)).all()
+
+    assert result["discovered"] == 1
+    assert len(observations) >= 2
+    assert {row.metric_key for row in observations} >= {"ccu", "visits"}
+    assert len(outcomes) == 1
+    assert outcomes[0].status == "partial"
+    assert outcomes[0].failures == [{
+        "scope": "request",
+        "detail": "Roblox discovery query failed: offline",
+    }]
+
+
+def test_all_failed_scheduled_collection_persists_failure_outcome(
+    database_session, monkeypatch
+):
+    factory = bind_observation_repository(monkeypatch, database_session)
+
+    class FailedCollector:
+        failures = []
+
+        async def discover(self):
+            raise TimeoutError("discovery timeout")
+
+        async def close(self):
+            pass
+
+    monkeypatch.setattr(service, "RobloxCollector", FailedCollector)
+
+    result = asyncio.run(service.run_platform_collection("roblox", database_session))
+
+    with factory() as session:
+        observations = session.scalars(select(ObservationRecord)).all()
+        outcomes = session.scalars(select(CollectionOutcomeRecord)).all()
+
+    assert result["error"] == "discovery timeout"
+    assert observations == []
+    assert len(outcomes) == 1
+    assert outcomes[0].status == "failed"
+    assert outcomes[0].failures
