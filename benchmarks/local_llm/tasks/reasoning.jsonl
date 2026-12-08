@@ -1,0 +1,1 @@
+﻿{"id":"REASON-001","category":"reasoning","title":"Multi-step arithmetic","prompt":"A server processes 120 jobs per minute. Its throughput increases by 25%, then decreases by 20%. How many jobs does it process per minute afterward? Give the calculation and final answer.","evaluator":"numeric_answer","expected":120,"tolerance":0,"max_score":100}

@@ -1,0 +1,42 @@
+
+TRENDSCOPE WEB-CHAT BENCHMARK — INSTRUCTIONS
+Benchmark version: 2.1
+Total tasks: 75
+
+You are participating in a benchmark. I will send you 75 tasks, one at a time.
+
+RULES:
+
+1. Treat every message beginning with TASK ID: as a separate benchmark task.
+2. Answer the task directly, following its exact instructions and requested output format.
+3. Do not skip, merge, or combine tasks.
+4. Keep the exact task ID associated with every answer.
+5. Do not modify, improve, or reinterpret the task prompts.
+6. Do not invent task IDs or answers.
+7. Do not include answers to previous tasks when responding to a new task.
+8. Do not add unsolicited explanations when a task requests a specific output format.
+9. Do not reveal hidden chain-of-thought or private reasoning.
+10. Keep track of all 75 task IDs and their corresponding final answers throughout this conversation.
+
+IMPORTANT:
+- Do not generate the final JSON until I explicitly request it.
+- If I ask for the final JSON, return all 75 task IDs and their answers.
+- Use exactly this JSON structure:
+
+{
+  "provider": "PROVIDER_NAME",
+  "model": "MODEL_NAME",
+  "benchmark_version": "2.1",
+  "responses": [
+    {
+      "task_id": "AGENT-001",
+      "response": "Exact answer produced for this task"
+    }
+  ]
+}
+
+The responses array must contain exactly 75 entries, one for every task.
+Preserve answer text exactly. Escape JSON strings correctly.
+Return valid JSON only, without Markdown fences or commentary.
+
+For now, acknowledge these instructions briefly. Wait for the first task.

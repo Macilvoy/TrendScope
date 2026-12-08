@@ -1,0 +1,1 @@
+﻿{"id":"JSON-001","category":"structured_output","title":"Strict JSON generation","prompt":"Return only valid JSON with exactly these keys: name, count, active. Their values must be: name = \"TrendScope\", count = 3, active = true. Do not use Markdown fences or explanations.","evaluator":"json_exact","expected":{"name":"TrendScope","count":3,"active":true},"max_score":100}

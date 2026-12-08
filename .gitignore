@@ -36,6 +36,18 @@ coverage/
 /data/logs/*
 /data/thumbnails/*
 
+# Benchmark generated data, reports, and manual backups
+benchmarks/**/results/
+benchmarks/**/results_*/
+benchmarks/**/imported_runs/
+benchmarks/**/responses/
+benchmarks/**/legacy_normalized_*/
+benchmarks/**/*.bak*
+benchmarks/**/*.pre_*
+benchmarks/**/*.before_*
+benchmarks/**/dashboard/index.html
+benchmarks/**/dashboard/diagnostic_matches.txt
+
 # Local project backup copy
 /_BACKUP/
 

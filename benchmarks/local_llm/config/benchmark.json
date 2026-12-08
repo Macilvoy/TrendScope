@@ -1,0 +1,28 @@
+﻿{
+    "provider":  "openai_compatible",
+    "base_url":  "http://127.0.0.1:8888/v1",
+    "api_key_env":  "UNSLOTH_API_KEY",
+    "model":  "auto",
+    "request":  {
+                    "temperature":  0,
+                    "max_tokens":  2048,
+                    "timeout_seconds":  300
+                },
+    "execution":  {
+                      "repeats":  1,
+                      "continue_on_error":  true
+                  },
+    "category_weights":  {
+                             "coding":  25,
+                             "reasoning":  20,
+                             "structured_output":  15,
+                             "memory":  15,
+                             "agent":  15,
+                             "trendscope":  10
+                         },
+    "scoring":  {
+                    "maximum_task_score":  100,
+                    "automatic_scoring_only":  true,
+                    "manual_review_enabled":  false
+                }
+}
