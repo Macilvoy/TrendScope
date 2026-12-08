@@ -1,10 +1,10 @@
-# Spec Delta
+# games-library-search Specification
 
 ## Purpose
 
 Defines search behavior for finding games in the local library by their display name or platform-provided external identifier.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Search games by name or external ID
 The game library search SHALL return records when the search term matches either the game name or external ID, while preserving other supplied list filters.

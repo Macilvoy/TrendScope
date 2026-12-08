@@ -22,4 +22,8 @@ The detailed objectives, dependencies, acceptance criteria, and original sequenc
 
 ## Immediate planning boundary
 
-The next safe M2 work is a database-independent data contract and temporary-database tests. Do not migrate the configured SQLite database until its current schema/data have been inspected, a restorable backup verified, and migration behavior tested on a copy. See [data and history](knowledge/architecture/data-model-and-history.md) and [AGENTS.md](AGENTS.md).
+M2 data infrastructure has landed: the database-independent data contract, collector-observation pipeline, and Alembic-managed persistence are implemented and archived (see [CURRENT_STATUS.md](CURRENT_STATUS.md)). The configured SQLite database was migrated to revision `20261128_01` after a verified restorable backup. Propose the next M2 step (for example, market-intelligence queries over stored observations) as a new OpenSpec change before implementation. Migration safety rules still apply to any future schema change: inspect schema and data, verify a restorable backup, and test on a copy. See [data and history](knowledge/architecture/data-model-and-history.md) and [AGENTS.md](AGENTS.md).
+
+## Completed development tooling
+
+- **Local LLM benchmark harness (finished 2026-12-08):** `benchmarks/local_llm/` provides runners, scorers, task definitions for six categories, and a results dashboard for evaluating local model candidates. Tracked retroactively as [archived change 2026-12-08-local-llm-benchmark](openspec/changes/archive/2026-12-08-local-llm-benchmark/proposal.md). This is development tooling, not a product milestone.

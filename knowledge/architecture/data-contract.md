@@ -4,25 +4,33 @@ title: Platform-neutral data contract
 type: semantic
 status: verified
 created_at: 2026-11-27
-updated_at: 2026-11-27
+updated_at: 2026-12-08
 source:
   - ../../backend/app/collectors/observation_mapping.py
   - ../../backend/app/collectors/service.py
   - ../../backend/app/collectors/roblox.py
   - ../../backend/app/collectors/fortnite.py
   - ../../backend/app/domain/data_contract.py
+  - ../../backend/app/observations/models.py
+  - ../../backend/app/observations/repository.py
+  - ../../backend/migrations/versions/20261128_01_observation_tables.py
   - ../../backend/tests/test_observation_mapping.py
   - ../../backend/tests/test_collector_failures.py
   - ../../backend/tests/test_collection_pipeline.py
   - ../../backend/tests/test_data_contract.py
+  - ../../backend/tests/test_observation_repository.py
+  - ../../backend/tests/test_migrations.py
   - ../../backend/tests/contract_sqlite_adapter.py
   - ../../backend/tests/test_contract_sqlite_adapter.py
   - ../../openspec/specs/observation-data-contract/spec.md
   - ../../openspec/specs/collector-observation-mapping/spec.md
+  - ../../openspec/specs/observation-persistence/spec.md
 evidence:
   - "Domain contract models validate observation and collection semantics without importing SQLAlchemy or database types."
   - "A standalone mapper converts normalized Roblox and Fortnite metrics and explicit collection failures into domain contracts without importing SQLAlchemy."
   - "Focused tests cover validation and persistence through a temporary SQLite adapter with separate SQLAlchemy metadata."
+  - "ObservationRepository persists observations and outcomes through SQLAlchemy models created by an Alembic migration; tests apply the migration to temporary databases."
+  - "Full backend suite passed 86/86 on 2026-12-08 with the production database at Alembic revision 20261128_01."
 confidence: high
 scope: current-project
 related:
@@ -64,7 +72,7 @@ Collection statuses are `running`, `success`, `partial`, and `failed`. Running o
 
 ## Verified fact: Normalized collector mapping
 
-`app.collectors.observation_mapping` maps `NormalizedGame` results into `Observation` records. It has no SQLAlchemy import. `app.collectors.service` uses these records to project metrics into the existing `GameSnapshot` columns; it does not persist observation records.
+`app.collectors.observation_mapping` maps `NormalizedGame` results into `Observation` records. It has no SQLAlchemy import. `app.collectors.service` uses these records to project metrics into the existing `GameSnapshot` columns and persists them through `app.observations.repository.ObservationRepository`.
 
 - Roblox maps `ccu` to players and maps `visits`, `favorites`, `likes`, and `dislikes` to counts.
 - Fortnite maps `peak_ccu` to players; play-time metrics to `minutes` or `minutes/player`; and `plays`, `favorites`, `unique_players`, and `recommendations` to counts. The collector currently exposes recommendations under `likes`; the mapper restores the canonical `recommendations` key by platform.
@@ -81,14 +89,21 @@ Roblox discovery-query, favorites, and votes HTTP failures and Fortnite 24-hour 
 
 Focused verification uses the project `.venv` Python 3.13 environment. The contract is defined in the [main OpenSpec spec](../../openspec/specs/observation-data-contract/spec.md). The original implementation plan is [archived](../../openspec/changes/archive/2026-11-27-define-data-contract-test-baseline/proposal.md).
 
+## Verified fact: Production observation persistence
+
+`app.observations.models` defines `ObservationRecord` and `CollectionOutcomeRecord`, registered in the application `Base.metadata`. The tables `observations` and `collection_outcomes` are created by the initial Alembic migration `20261128_01` in `backend/migrations/`. The migration is idempotent for tables pre-created by `create_all()`, and its downgrade is a deliberate no-op to protect stored history. See `backend/MIGRATIONS_README.md`.
+
+`ObservationRepository.save_observations()` stores each observation with `INSERT OR IGNORE`, reads back ignored rows, compares contract fields, and raises a domain conflict error on mismatch. It stores the `CollectionOutcome` in the same session. Duplicate delivery is an idempotent no-op; conflicting delivery preserves the original record.
+
+The collection service persists mapped observations and the outcome after each collection cycle, in both the scheduled loop and the manual refresh path. Persistence failures log at ERROR level and do not stop collection. Focused tests apply the Alembic migration to temporary SQLite databases. The full backend suite passed 86/86 on 2026-12-08. The production database is at revision `20261128_01`. The persistence contract is defined in the [observation-persistence spec](../../openspec/specs/observation-persistence/spec.md). The implementation is [archived](../../openspec/changes/archive/2026-12-08-persist-observations-alembic/proposal.md).
+
 ## Historical proposal status
 
-This document began as a proposal on 2026-11-27. Observation and collection semantics and the standalone initial Roblox/Fortnite mappings are now verified in code. The proposal did not approve production persistence, migrations, or collector orchestration integration; those remain deferred.
+This document began as a proposal on 2026-11-27. Observation and collection semantics, the initial mappings, production persistence, and the Alembic migration are now verified in code. API exposure of stored observations remains deferred.
 
 ## Deferred
 
-- Production persistence, schema migration, and database mapping.
-- Persisting observations in production storage or exposing them through API schemas.
+- Exposing stored observations through API schemas.
 - Complete metric registry, canonical unit vocabulary, and unit conversion rules.
 - Source-specific quality rules beyond the initial measured classification.
 

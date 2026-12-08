@@ -7,7 +7,7 @@ Use this index to load only the topic needed for the current task. Root overview
 | Task | Start with |
 |---|---|
 | Current code, UI, API, implemented features | [Current implementation](architecture/current-implementation.md), then inspect cited source |
-| Database schema, snapshots, history | [Data model and history](architecture/data-model-and-history.md); [implemented observation contract and deferred storage design](architecture/data-contract.md) |
+| Database schema, snapshots, history | [Data model and history](architecture/data-model-and-history.md); [observation contract and observation persistence](architecture/data-contract.md) |
 | System boundaries or future architecture | [Architecture overview](../ARCHITECTURE.md), then [target architecture proposal](architecture/target-architecture.md) |
 | Provider adapters and collection flow | [Platform adapters](architecture/platform-adapters.md) and [collection pipeline](architecture/collection-pipeline.md) |
 | Local startup, scheduler, or service security | [Local operations](architecture/local-operations.md), then [README](../README.md) |
